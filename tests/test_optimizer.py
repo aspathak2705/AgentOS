@@ -431,6 +431,30 @@ class TestOptimizerQuadratic:
         # If incremental tracking is correct, selections must be identical to full recomputation
         assert [i.id for i in chosen_opt] == [i.id for i in chosen_ref]
 
+    def test_pinned_item_similarity_backfilled(self):
+        """
+        Pinned items are selected before the greedy loop; the optimized implementation
+        must still apply the MMR penalty for similarity to those pinned items on the
+        first greedy step — identical to the original O(N³) algorithm whose adjusted()
+        closed over the live `selected` list that already contained pinned items.
+        """
+        pinned_content = "payment api error timeout gateway"
+        # Candidate A shares all vocabulary with the pinned item (Jaccard ≈ high)
+        # Candidate B is unrelated — without backfill, A gets zero penalty and wins
+        items = [
+            mk("p1", pinned_content, score=0.95, pinned=True),
+            mk("A", "payment api error timeout gateway release", score=0.8),
+            mk("B", "database shard connection pool exhausted replica", score=0.75),
+        ]
+        opt = BudgetOptimizer(mmr_lambda=0.9)
+        chosen_opt, _ = select(items, budget=20, opt=opt)
+        chosen_ref, _ = _reference_select(
+            opt, items, "payment api error", PLAN, 20, cost, NOW
+        )
+        assert [i.id for i in chosen_opt] == [i.id for i in chosen_ref], (
+            f"optimized={[i.id for i in chosen_opt]} ref={[i.id for i in chosen_ref]}"
+        )
+
     def test_similarity_call_count_scales_quadratically(self):
         """
         Verify O(N²) complexity by counting jaccard calls.

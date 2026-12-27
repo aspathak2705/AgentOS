@@ -141,6 +141,14 @@ class BudgetOptimizer:
         # against the NEWLY selected item, so each step costs O(remaining_pool)
         # instead of O(remaining_pool * len(selected)).
         max_sim: dict[int, float] = {id(it): 0.0 for it in pool}
+        # Backfill similarities against already-selected pinned items so the first
+        # greedy step applies the same MMR penalty as the original algorithm's
+        # adjusted() closure, which closed over the live `selected` list.
+        for already in selected:
+            for c in pool:
+                s = jaccard(term_sets[id(c)], term_sets[id(already)])
+                if s > max_sim[id(c)]:
+                    max_sim[id(c)] = s
 
         while pool:
             fitting = [it for it in pool if cost[id(it)] <= remaining]
