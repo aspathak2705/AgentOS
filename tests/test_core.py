@@ -9,6 +9,7 @@ from agentos import (
     AgentOS,
     CallableSource,
     ContextItem,
+    ContextPlan,
     ContextPolicy,
     ContextSource,
     InMemorySource,
@@ -307,3 +308,97 @@ def test_empty_query_and_empty_sources_and_unicode():
     assert AgentOS().prepare_context("payment", []).items == []
     res = AgentOS().prepare_context("payment", [s])
     assert len(res.items) == 1 and "🚀" in res.context
+
+
+class TestNumericFieldValidation:
+    """Validators on ContextItem and ContextPlan reject booleans and non-finite numbers."""
+
+    # --- ContextItem.score ---
+
+    @pytest.mark.parametrize("bad", [True, False])
+    def test_context_item_score_rejects_bool(self, bad):
+        with pytest.raises(ValueError):
+            ContextItem(id="x", content="c", source="s", score=bad)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+    def test_context_item_score_rejects_nonfinite(self, bad):
+        with pytest.raises(ValueError):
+            ContextItem(id="x", content="c", source="s", score=bad)
+
+    @pytest.mark.parametrize("good", [None, 0.0, 0.5, 1.0, 0])
+    def test_context_item_score_accepts_valid(self, good):
+        item = ContextItem(id="x", content="c", source="s", score=good)
+        assert item.score == good
+
+    # --- ContextItem.reliability ---
+
+    @pytest.mark.parametrize("bad", [True, False])
+    def test_context_item_reliability_rejects_bool(self, bad):
+        with pytest.raises(ValueError):
+            ContextItem(id="x", content="c", source="s", reliability=bad)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+    def test_context_item_reliability_rejects_nonfinite(self, bad):
+        with pytest.raises(ValueError):
+            ContextItem(id="x", content="c", source="s", reliability=bad)
+
+    @pytest.mark.parametrize("good", [0.0, 0.5, 1.0, 0, 1])
+    def test_context_item_reliability_accepts_valid(self, good):
+        item = ContextItem(id="x", content="c", source="s", reliability=good)
+        assert item.reliability == float(good)
+
+    # --- ContextPlan.recency_weight ---
+
+    @pytest.mark.parametrize("bad", [True, False])
+    def test_context_plan_recency_weight_rejects_bool(self, bad):
+        with pytest.raises(ValueError):
+            ContextPlan(recency_weight=bad)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+    def test_context_plan_recency_weight_rejects_nonfinite(self, bad):
+        with pytest.raises(ValueError):
+            ContextPlan(recency_weight=bad)
+
+    @pytest.mark.parametrize("good", [0.0, 0.2, 1.0, 0, 1])
+    def test_context_plan_recency_weight_accepts_valid(self, good):
+        plan = ContextPlan(recency_weight=good)
+        assert plan.recency_weight == float(good)
+
+    # --- ContextPlan.token_budget ---
+
+    @pytest.mark.parametrize("bad", [True, False])
+    def test_context_plan_token_budget_rejects_bool(self, bad):
+        with pytest.raises(ValueError):
+            ContextPlan(token_budget=bad)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+    def test_context_plan_token_budget_rejects_nonfinite(self, bad):
+        with pytest.raises(ValueError):
+            ContextPlan(token_budget=bad)
+
+    @pytest.mark.parametrize("good", [None, 0, 1, 100, 500])
+    def test_context_plan_token_budget_accepts_valid(self, good):
+        plan = ContextPlan(token_budget=good)
+        assert plan.token_budget == good
+
+    # --- Defaults and unaffected fields ---
+
+    def test_context_item_defaults_round_trip(self):
+        item = ContextItem(id="x", content="c", source="s")
+        assert item.score is None
+        assert item.reliability == 0.5
+
+    def test_context_plan_defaults_round_trip(self):
+        plan = ContextPlan()
+        assert plan.recency_weight == 0.2
+        assert plan.token_budget is None
+
+    def test_context_item_content_unaffected(self):
+        item = ContextItem(id="x", content="any string here", source="s")
+        assert item.content == "any string here"
+
+    def test_context_plan_max_sources_unaffected(self):
+        """task_type and preferred_sources are unaffected by the new validators."""
+        plan = ContextPlan(task_type="incident_investigation", preferred_sources=["logs"])
+        assert plan.task_type == "incident_investigation"
+        assert plan.preferred_sources == ["logs"]
