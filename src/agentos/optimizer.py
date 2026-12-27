@@ -135,6 +135,21 @@ class BudgetOptimizer:
             else:
                 pool.append(it)
 
+        # Incremental max-similarity tracking (O(N^2) total instead of O(N^3)).
+        # max_sim[id(c)] stores the maximum Jaccard similarity of candidate c
+        # against all items selected so far. After each selection we update only
+        # against the NEWLY selected item, so each step costs O(remaining_pool)
+        # instead of O(remaining_pool * len(selected)).
+        max_sim: dict[int, float] = {id(it): 0.0 for it in pool}
+        # Backfill similarities against already-selected pinned items so the first
+        # greedy step applies the same MMR penalty as the original algorithm's
+        # adjusted() closure, which closed over the live `selected` list.
+        for already in selected:
+            for c in pool:
+                s = jaccard(term_sets[id(c)], term_sets[id(already)])
+                if s > max_sim[id(c)]:
+                    max_sim[id(c)] = s
+
         while pool:
             fitting = [it for it in pool if cost[id(it)] <= remaining]
             for it in pool:
@@ -144,15 +159,24 @@ class BudgetOptimizer:
             if not pool:
                 break
 
-            def adjusted(it: ContextItem) -> float:
-                sim = max(
-                    (jaccard(term_sets[id(it)], term_sets[id(s)]) for s in selected), default=0.0
-                )
-                return base[id(it)] - self.mmr_lambda * sim
+            # O(N) per iteration: build a constant-time current-position lookup to replace
+            # the O(N) pool.index() call used in tie-breaking inside max()'s key function.
+            pool_index_snap: dict[int, int] = {id(it): i for i, it in enumerate(pool)}
 
-            best = max(pool, key=lambda it: (adjusted(it), -pool.index(it)))
+            def adjusted(it: ContextItem) -> float:
+                # max_sim[id(it)] is kept current by the incremental update below.
+                return base[id(it)] - self.mmr_lambda * max_sim[id(it)]
+
+            best = max(pool, key=lambda it: (adjusted(it), -pool_index_snap[id(it)]))
             score = adjusted(best)
             pool.remove(best)
+            # Update incremental max similarities against the newly selected item.
+            # Runs after removing best from pool (so best is not updated against itself)
+            # and before appending best to selected, so we iterate only remaining candidates.
+            for c in pool:
+                new_sim = jaccard(term_sets[id(c)], term_sets[id(best)])
+                if new_sim > max_sim[id(c)]:
+                    max_sim[id(c)] = new_sim
             selected.append(best)
             remaining -= cost[id(best)]
             decisions.append(self._selected(best, f"score={score:.2f}"))
