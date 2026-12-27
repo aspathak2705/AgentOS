@@ -6,6 +6,7 @@ changes only within 0.x minor releases wherever possible.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -41,6 +42,15 @@ class ContextItem(BaseModel):
             return value.replace(tzinfo=timezone.utc)
         return value
 
+    @field_validator("score", "reliability", mode="before")
+    @classmethod
+    def _reject_bool_and_nonfinite(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("must not be a boolean")
+        if isinstance(value, (int, float)) and not math.isfinite(value):
+            raise ValueError("must be a finite number")
+        return value
+
 
 class ContextPlan(BaseModel):
     """What the planner decided about the task. Advisory: it never overrides policy."""
@@ -52,6 +62,15 @@ class ContextPlan(BaseModel):
     recency_weight: float = Field(default=0.2, ge=0.0, le=1.0)
     token_budget: int | None = None
     notes: list[str] = Field(default_factory=list)
+
+    @field_validator("recency_weight", "token_budget", mode="before")
+    @classmethod
+    def _reject_bool_and_nonfinite(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("must not be a boolean")
+        if isinstance(value, (int, float)) and not math.isfinite(value):
+            raise ValueError("must be a finite number")
+        return value
 
 
 class Decision(BaseModel):
