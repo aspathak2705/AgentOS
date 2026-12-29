@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -232,6 +233,20 @@ def test_load_policy_yaml(tmp_path):
 
 def test_module_exports_secret_patterns():
     assert policy_mod.SECRET_PATTERNS is SECRET_PATTERNS
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "OPENAI_API_KEY=abcd1234efgh",
+        "DB_PASSWORD=hunter22x",
+        "client_secret: abcd1234",
+        "AWS_SECRET_ACCESS_KEY=abcd1234efgh",
+        '{"password": "hunter22x"}',
+    ],
+)
+def test_secret_patterns_match_prefixed_names(text):
+    assert any(re.search(pattern, text) for pattern in SECRET_PATTERNS)
 
 
 def test_empty_policy_name_still_enforces_allow_sources():

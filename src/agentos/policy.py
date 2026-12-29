@@ -38,7 +38,9 @@ SECRET_PATTERNS: list[str] = [
     r"gh[pousr]_[A-Za-z0-9]{30,}",
     r"sk-[A-Za-z0-9_\-]{20,}",
     r"(?i)bearer\s+[a-z0-9\-._~+/]{20,}=*",
-    r"(?i)\b(api[_-]?key|secret|password|passwd|token)\b\s*[:=]\s*\S{6,}",
+    # The name may have a prefix (DB_PASSWORD), a _KEY suffix (SECRET_KEY) or JSON quotes.
+    r"(?i)(?<![a-z0-9])(api[_-]?key|secret|password|passwd|token)"
+    r"""(?:(?:[_-]access)?[_-]key)?["']?\s*[:=]\s*\S{6,}""",
 ]
 
 REDACTION = "[REDACTED]"
