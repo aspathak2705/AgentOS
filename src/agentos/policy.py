@@ -117,7 +117,7 @@ def load_policy(path: str | Path) -> list[ContextPolicy]:
     YAML needs the optional ``agentos-context[yaml]`` extra.
     """
     p = Path(path)
-    text = p.read_text(encoding="utf-8")
+    text = p.read_text(encoding="utf-8-sig")
     data: Any
     if p.suffix.lower() in {".yaml", ".yml"}:
         try:

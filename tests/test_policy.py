@@ -219,6 +219,12 @@ def test_load_policy_json_and_errors(tmp_path):
         load_policy(f)
 
 
+def test_load_policy_with_byte_order_mark(tmp_path):
+    path = tmp_path / "policy.json"
+    path.write_text('{"name": "p"}', encoding="utf-8-sig")
+    assert [policy.name for policy in load_policy(path)] == ["p"]
+
+
 def test_load_policy_yaml(tmp_path):
     pytest.importorskip("yaml")
     f = tmp_path / "p.yaml"
