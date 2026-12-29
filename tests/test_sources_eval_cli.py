@@ -9,6 +9,7 @@ from agentos import CallableSource, ContextItem, InMemorySource
 from agentos.cli import main
 from agentos.eval.datasets import default_tasks
 from agentos.eval.harness import compare
+from agentos.tokens import words
 
 
 def test_bm25_ranks_relevant_first_and_normalizes():
@@ -47,6 +48,21 @@ def test_callable_source_fills_defaults():
     assert a.source == "v" and a.id == "v-0" and b.source == "v"
 
 
+@pytest.mark.parametrize(
+    ("content", "query"),
+    [
+        ("Ошибка оплаты после релиза", "ошибка оплаты"),
+        ("支付 接口 超时", "支付 超时"),
+        ("भुगतान विफल हो गया", "विफल भुगतान"),
+        ("cafe\u0301 menu", "caf\u00e9"),
+    ],
+)
+def test_in_memory_source_finds_non_english_text(content, query):
+    source = InMemorySource("docs")
+    source.add(content, id="a")
+    assert [item.id for item in source.retrieve(query)] == ["a"]
+
+
 def test_benchmark_has_no_leaks_with_agentos_and_is_deterministic():
     r1 = compare(default_tasks(), budgets=(200, 500), repeats=1)
     r2 = compare(default_tasks(), budgets=(200, 500), repeats=1)
@@ -76,3 +92,9 @@ def test_cli_benchmark_json(capsys):
 def test_cli_without_command_prints_help(capsys):
     assert main([]) == 0
     assert "usage" in capsys.readouterr().out.lower()
+
+
+def test_words_keeps_combining_marks_inside_a_word():
+    assert words("हिन्दी भाषा") == ["हिन्दी", "भाषा"]
+    assert words("cafe\u0301") == words("caf\u00e9")
+    assert words("done \u2714\ufe0f") == ["done"]

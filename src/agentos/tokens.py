@@ -12,12 +12,10 @@ model and the text. For hard limits, pass your provider's real tokenizer::
 from __future__ import annotations
 
 import math
-import re
+import unicodedata
 from collections.abc import Callable
 
 Tokenizer = Callable[[str], int]
-
-_WORD_RE = re.compile(r"[a-z0-9]+")
 
 _STOPWORD_TEXT = (
     "a an and are as at be but by for from had has have how i if in into is it its of on or "
@@ -35,8 +33,14 @@ def approx_tokens(text: str) -> int:
 
 
 def words(text: str) -> list[str]:
-    """Lowercase alphanumeric words with stopwords removed."""
-    return [w for w in _WORD_RE.findall(text.lower()) if w not in _STOPWORDS]
+    """Lowercase alphanumeric words of any script with stopwords removed."""
+    # NFC, so that both forms of an accented letter give the same word. Combining marks,
+    # such as the vowel signs of Hindi, are part of a word but are not alphanumeric.
+    text = unicodedata.normalize("NFC", text.lower())
+    spaced = "".join(
+        ch if ch.isalnum() or unicodedata.category(ch).startswith("M") else " " for ch in text
+    )
+    return [w for w in spaced.split() if w not in _STOPWORDS and any(map(str.isalnum, w))]
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
