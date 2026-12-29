@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -87,6 +88,15 @@ def test_deny_pattern_blocks_content():
     assert eff.evaluate(item("key AKIAABCDEFGHIJKLMNOP")).allowed is False
     assert eff.evaluate(item("password: hunter2hunter2")).allowed is False
     assert eff.evaluate(item("a normal log line")).allowed is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["the risk-assessment-for-payment-gateway doc", "disk-usage-monitoring-dashboard"],
+)
+def test_secret_patterns_ignore_sk_inside_a_word(text):
+    assert not any(re.search(pattern, text) for pattern in SECRET_PATTERNS)
+    assert any(re.search(pattern, "key sk-" + "a1" * 12) for pattern in SECRET_PATTERNS)
 
 
 def test_redaction_rewrites_content_and_marks_item():

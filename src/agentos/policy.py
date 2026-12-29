@@ -36,7 +36,7 @@ SECRET_PATTERNS: list[str] = [
     r"AKIA[0-9A-Z]{16}",
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
     r"gh[pousr]_[A-Za-z0-9]{30,}",
-    r"sk-[A-Za-z0-9_\-]{20,}",
+    r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{20,}",
     r"(?i)bearer\s+[a-z0-9\-._~+/]{20,}=*",
     r"(?i)\b(api[_-]?key|secret|password|passwd|token)\b\s*[:=]\s*\S{6,}",
 ]
