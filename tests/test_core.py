@@ -83,6 +83,16 @@ def test_malformed_source_output_is_an_error_not_a_crash():
     assert r.metrics.source_errors == 1
 
 
+def test_dedupe_keeps_the_pinned_item():
+    rows = [
+        {"id": "rule", "content": "Never restart the database", "pinned": True},
+        {"id": "copy", "content": "never restart the database", "score": 0.9},
+    ]
+    source = CallableSource("kb", lambda query, limit: rows)
+    result = AgentOS().prepare_context("deploy steps", [source])
+    assert [item.id for item in result.items] == ["rule"]
+
+
 def test_policies_given_but_unmatched_raises(logs):
     with pytest.raises(PolicyError):
         AgentOS().prepare_context(

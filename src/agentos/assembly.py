@@ -15,16 +15,16 @@ def content_key(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-def _rank(item: ContextItem) -> tuple[float, datetime]:
-    return (item.score or 0.0, item.timestamp or _EPOCH)
+def _rank(item: ContextItem) -> tuple[bool, float, datetime]:
+    return (item.pinned, item.score or 0.0, item.timestamp or _EPOCH)
 
 
 def dedupe(items: Sequence[ContextItem]) -> tuple[list[ContextItem], list[Decision]]:
     """Drop items whose normalized content is identical to another item's.
 
-    The survivor is the one with the highest source score, then the newest timestamp, then the
-    earliest position. Survivors keep their original relative order. Near-duplicates are handled
-    later by the optimizer's redundancy penalty.
+    The survivor is a pinned one if there is one, then the one with the highest source score,
+    then the newest timestamp, then the earliest position. Survivors keep their original relative
+    order. Near-duplicates are handled later by the optimizer's redundancy penalty.
     """
     winners: dict[str, int] = {}
     for idx, item in enumerate(items):
