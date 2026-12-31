@@ -13,6 +13,16 @@ from .eval.datasets import REFERENCE_NOW, incident_task
 from .eval.harness import compare
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number <= 0:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {value!r}")
+    return number
+
+
 def _demo(budget: int) -> int:
     task = incident_task()
     agent = AgentOS(budget, clock=lambda: REFERENCE_NOW)
@@ -43,10 +53,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command")
 
     demo = sub.add_parser("demo", help="run the built-in incident example offline")
-    demo.add_argument("--budget", type=int, default=300, help="token budget (default 300)")
+    demo.add_argument(
+        "--budget", type=_positive_int, default=300, help="token budget (default 300)"
+    )
 
     bench = sub.add_parser("benchmark", help="compare naive baseline vs AgentOS (synthetic data)")
-    bench.add_argument("--budgets", type=int, nargs="+", default=[150, 300, 600])
+    bench.add_argument("--budgets", type=_positive_int, nargs="+", default=[150, 300, 600])
     bench.add_argument("--json", action="store_true", help="emit JSON instead of a table")
 
     args = parser.parse_args(argv)

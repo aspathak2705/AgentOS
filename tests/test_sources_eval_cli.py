@@ -73,6 +73,15 @@ def test_cli_benchmark_json(capsys):
     assert data["comparisons"][0]["budget"] == 200
 
 
+@pytest.mark.parametrize("value", ["0", "-5", "abc"])
+@pytest.mark.parametrize("command", [["demo", "--budget"], ["benchmark", "--budgets", "300"]])
+def test_cli_rejects_invalid_budgets_with_a_usage_error(command, value, capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main([*command, value])
+    assert excinfo.value.code == 2
+    assert "must be a positive integer" in capsys.readouterr().err
+
+
 def test_cli_without_command_prints_help(capsys):
     assert main([]) == 0
     assert "usage" in capsys.readouterr().out.lower()
