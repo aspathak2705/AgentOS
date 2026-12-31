@@ -18,7 +18,7 @@ from .sources import ContextSource
 
 @dataclass(frozen=True)
 class TaskRule:
-    """Maps query keywords to a task type and planning hints."""
+    """Maps query keywords (case-insensitive) to a task type and planning hints."""
 
     task_type: str
     keywords: tuple[str, ...]
@@ -80,7 +80,7 @@ class RuleBasedPlanner:
             hits = sum(
                 1
                 for kw in rule.keywords
-                if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", text)
+                if re.search(rf"(?<![a-z0-9]){re.escape(kw.lower())}(?![a-z0-9])", text)
             )
             if hits and (best is None or hits > best[0]):
                 best = (hits, rule)

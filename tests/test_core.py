@@ -15,6 +15,7 @@ from agentos import (
     PolicyError,
     RuleBasedPlanner,
     SourceError,
+    TaskRule,
     to_anthropic_kwargs,
     to_openai_messages,
 )
@@ -99,6 +100,13 @@ def test_planner_classifies_and_prefers_sources(logs):
     assert plan.task_type == "incident_investigation"
     assert plan.preferred_sources == ["logs"]
     assert RuleBasedPlanner().plan("hello there", [logs]).task_type == "general"
+
+
+def test_planner_keywords_ignore_case():
+    planner = RuleBasedPlanner(rules=[TaskRule("sla_breach", ("SLA", "Page Duty"))])
+    assert planner.plan("why was the SLA missed?", []).task_type == "sla_breach"
+    assert planner.plan("who is on page duty?", []).task_type == "sla_breach"
+    assert planner.plan("translate this text", []).task_type == "general"
 
 
 def test_explicit_task_type_wins_over_classification(logs):
