@@ -246,6 +246,8 @@ class AgentOS:
         # --- policy
         t = time.perf_counter()
         permitted: list[ContextItem] = []
+        # (source, id, redacted content) -> the content that policy approved before redaction
+        approved: dict[tuple[str, str, str], str] = {}
         denied = redacted = 0
         for item in candidates:
             try:
@@ -281,6 +283,7 @@ class AgentOS:
                 continue
             if verdict.redacted:
                 redacted += 1
+                approved[(item.source, item.id, verdict.item.content)] = item.content
                 decisions.append(
                     Decision(
                         stage="policy",
@@ -329,7 +332,12 @@ class AgentOS:
 
         # --- defense in depth: nothing denied may be delivered
         for item in selected:
-            if not run.effective.evaluate(item, now).allowed:
+            # deny_patterns apply to the content before redaction. The "[REDACTED]" marker itself
+            # can match one (e.g. "token: [REDACTED]"), so re-check the text that was approved.
+            # Content changed since then is not in ``approved`` and is checked as it is.
+            original = approved.get((item.source, item.id, item.content), item.content)
+            checked = item.model_copy(update={"content": original})
+            if not run.effective.evaluate(checked, now).allowed:
                 raise PolicyViolationError(
                     f"item {item.source}/{item.id} reached the final selection but policy denies it"
                 )
