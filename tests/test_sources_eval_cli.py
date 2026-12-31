@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from uuid import UUID
 
 import pytest
 
@@ -37,6 +38,21 @@ def test_naive_timestamps_become_utc():
 def test_source_requires_name():
     with pytest.raises(ValueError):
         InMemorySource("  ")
+
+
+def test_callable_source_accepts_integer_and_uuid_ids():
+    key = UUID("12345678-1234-5678-1234-567812345678")
+    rows = [{"id": 7, "content": "first"}, {"id": key, "content": "second"}]
+    source = CallableSource("sql", lambda query, limit: rows)
+    assert [item.id for item in source.retrieve("q")] == ["7", str(key)]
+    assert rows[0]["id"] == 7
+
+
+@pytest.mark.parametrize("bad", [True, None, 1.5, ["a"]])
+def test_callable_source_still_rejects_other_id_types(bad):
+    source = CallableSource("sql", lambda query, limit: [{"id": bad, "content": "x"}])
+    with pytest.raises(ValueError):
+        source.retrieve("q")
 
 
 def test_callable_source_fills_defaults():

@@ -31,7 +31,7 @@ def search(query: str, limit: int):
 src = CallableSource("vector_db", search, tags=["docs"])
 ```
 
-- Missing `source` and `id` fields are filled automatically.
+- Missing `source` and `id` fields are filled automatically. Integer and `UUID` `id` values in dicts are converted to strings.
 - `CallableSource.retrieve` bounds iteration with `islice(..., max(0, limit))`, and `AgentOS` enforces `retrieve_limit` at the orchestration boundary.
 
 ## Custom `ContextSource` Subclass

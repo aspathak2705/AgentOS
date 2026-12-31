@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from itertools import islice
 from typing import Any
+from uuid import UUID
 
 from .models import ContextItem
 from .tokens import words
@@ -47,6 +48,9 @@ def _coerce(raw: ContextItem | dict[str, Any], source_name: str, index: int) -> 
     data = dict(raw)
     data.setdefault("source", source_name)
     data.setdefault("id", f"{source_name}-{index}")
+    # Database rows usually have integer or UUID keys, but ``ContextItem.id`` is a string.
+    if isinstance(data["id"], (int, UUID)) and not isinstance(data["id"], bool):
+        data["id"] = str(data["id"])
     return ContextItem.model_validate(data)
 
 
@@ -54,7 +58,8 @@ class CallableSource(ContextSource):
     """Wrap an existing retriever function.
 
     ``fn(query, limit)`` may return :class:`ContextItem` objects or plain dicts with at least a
-    ``content`` key. Missing ``source`` and ``id`` fields are filled in.
+    ``content`` key. Missing ``source`` and ``id`` fields are filled in, and integer or UUID
+    ``id`` values in dicts are converted to strings.
     """
 
     def __init__(
